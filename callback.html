@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tesla 授權回呼</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1b1f24;
+      --muted: #5c6770;
+      --line: #d7dee5;
+      --accent: #c41230;
+      --ok: #0f7b3a;
+      --err: #b42318;
+      --code-bg: #f0f3f6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151a;
+        --card: #1c2128;
+        --text: #e8edf2;
+        --muted: #9aa6b2;
+        --line: #30363d;
+        --accent: #ff5a6e;
+        --ok: #3dd68c;
+        --err: #ff8a80;
+        --code-bg: #0f1318;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 3rem 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.75rem;
+    }
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.5rem;
+    }
+    .lead, .meta, .hint {
+      color: var(--muted);
+      margin: 0.5rem 0;
+    }
+    .status-ok { color: var(--ok); font-weight: 600; }
+    .status-err { color: var(--err); font-weight: 600; }
+    label {
+      display: block;
+      margin: 1.1rem 0 0.4rem;
+      font-weight: 600;
+    }
+    .code-box {
+      width: 100%;
+      min-height: 6.5rem;
+      resize: vertical;
+      padding: 0.85rem 0.95rem;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+    button {
+      margin-top: 0.9rem;
+      border: 0;
+      border-radius: 10px;
+      padding: 0.7rem 1.1rem;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .copied { margin-left: 0.75rem; color: var(--ok); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="card">
+      <h1>Tesla 授權回呼</h1>
+      <p class="lead">此頁只在瀏覽器讀取網址參數，不會送出任何網路請求。</p>
+      <p id="status" class="lead">正在讀取授權結果…</p>
+      <p id="error-line" class="status-err hidden"></p>
+      <p id="state-line" class="meta hidden"></p>
+
+      <div id="code-section" class="hidden">
+        <label for="auth-code">授權碼</label>
+        <textarea id="auth-code" class="code-box" readonly spellcheck="false"></textarea>
+        <div>
+          <button id="copy-btn" type="button">複製授權碼</button>
+          <span id="copy-status" class="copied hidden" aria-live="polite">已複製</span>
+        </div>
+        <p class="hint">請複製授權碼，貼回聊天視窗以完成後續步驟。</p>
+      </div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get("code") || "";
+      var state = params.get("state") || "";
+      var error = params.get("error") || "";
+      var errorDescription = params.get("error_description") || "";
+
+      var statusEl = document.getElementById("status");
+      var errorEl = document.getElementById("error-line");
+      var stateEl = document.getElementById("state-line");
+      var codeSection = document.getElementById("code-section");
+      var codeBox = document.getElementById("auth-code");
+      var copyBtn = document.getElementById("copy-btn");
+      var copyStatus = document.getElementById("copy-status");
+
+      if (state) {
+        stateEl.textContent = "state：" + state;
+        stateEl.classList.remove("hidden");
+      }
+
+      if (error) {
+        statusEl.textContent = "授權失敗";
+        statusEl.className = "status-err";
+        errorEl.textContent = errorDescription ? (error + "：" + errorDescription) : error;
+        errorEl.classList.remove("hidden");
+      }
+
+      if (code) {
+        if (!error) {
+          statusEl.textContent = "授權成功，請複製下方授權碼。";
+          statusEl.className = "status-ok";
+        }
+        codeBox.value = code;
+        codeSection.classList.remove("hidden");
+      } else if (!error) {
+        statusEl.textContent = "網址中沒有授權碼。請從 Tesla 授權流程重新導向至此頁。";
+      }
+
+      function markCopied() {
+        copyStatus.classList.remove("hidden");
+      }
+
+      function fallbackCopy() {
+        codeBox.focus();
+        codeBox.select();
+        codeBox.setSelectionRange(0, codeBox.value.length);
+        try {
+          if (document.execCommand("copy")) {
+            markCopied();
+            return;
+          }
+        } catch (e) {}
+        copyStatus.textContent = "請手動選取上方授權碼後複製";
+        copyStatus.classList.remove("hidden");
+      }
+
+      copyBtn.addEventListener("click", function () {
+        if (!codeBox.value) {
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeBox.value).then(markCopied).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
